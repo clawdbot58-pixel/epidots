@@ -1,0 +1,28 @@
+#!/bin/sh
+# apply the personal overlay now, without waiting for the next login.
+# usage: overlay [apply|diag]
+#   apply  re-link local/ + shared/ over the rice config, reload i3
+#   diag   show what is present and whether it parses
+CONF="$HOME/afs/.confs"
+AFS_DIR="${AFS_DIR:-$HOME/afs}"
+[ -f "$CONF/overlay.sh" ] || { echo "overlay: $CONF/overlay.sh missing" >&2; exit 1; }
+. "$CONF/lib.sh"
+. "$CONF/overlay.sh"
+
+case "${1:-apply}" in
+  apply)
+    apply_overlay
+    echo "overlay: applied — your settings in $CONF/local (and $CONF/shared) are on top of the rice config"
+    echo "overlay: i3 picks them up now; shell settings in a new terminal"
+    command -v overlay_reload_i3 >/dev/null 2>&1 && overlay_reload_i3
+    exit 0
+    ;;
+  diag)
+    overlay_diag
+    exit 0
+    ;;
+  *)
+    echo "usage: overlay [apply|diag]" >&2
+    exit 1
+    ;;
+esac

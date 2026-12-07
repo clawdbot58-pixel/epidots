@@ -82,7 +82,8 @@ case "$1" in
     # keep your current (working) version and exit non-zero, so
     # bin/autoupdate does NOT mark this as current and retries later.
     _bad=""
-    for s in "$TMP/e/rice" "$TMP/e/.confs/lib.sh" "$TMP/e/.confs/install.sh" "$TMP/e/.confs/bin/"*; do
+    for s in "$TMP/e/rice" "$TMP/e/.confs/lib.sh" "$TMP/e/.confs/overlay.sh" \
+             "$TMP/e/.confs/install.sh" "$TMP/e/.confs/bin/"*; do
       [ -f "$s" ] || continue
       sh -n "$s" 2>/dev/null || { _bad="$s (shell syntax)"; break; }
     done
@@ -118,6 +119,221 @@ case "$1" in
     else
       echo "epidots: updated from GitHub (rice is OFF — run 'rice on' to apply)"
     fi
+    ;;
+  overlay)
+    # apply/re-apply the personal overlay (local/ + shared/) right now
+    case "${2:-apply}" in
+      apply)
+        [ -f "$CONF/enabled" ] || { echo "rice: run 'rice on' first" >&2; exit 1; }
+        [ -f "$CONF/overlay.sh" ] || { echo "rice: overlay.sh missing — run: ~/afs/rice update" >&2; exit 1; }
+        ( . "$CONF/lib.sh"; . "$CONF/overlay.sh"; apply_overlay )
+        echo "rice: overlay applied — your settings are on top of the rice config"
+        echo "rice: i3 reloaded; shell settings apply in a new terminal"
+        echo "rice: edit them in ~/afs/.confs/local/ (see: rice overlay-help)"
+        ( . "$CONF/lib.sh"; reload_i3 )
+        ;;
+      diag)
+        [ -f "$CONF/overlay.sh" ] || { echo "rice: overlay.sh missing" >&2; exit 1; }
+        ( . "$CONF/lib.sh"; . "$CONF/overlay.sh"; overlay_diag )
+        ;;
+      init)
+        # scaffold ~/afs/.confs/local with commented examples
+        mkdir -p "$CONF/local/shell" "$CONF/local/bin" "$CONF/local/autostart" "$CONF/local/i3"
+        [ -f "$CONF/local/shell/zsh.zsh" ] || cat > "$CONF/local/shell/zsh.zsh" <<'ZSEOF'
+# Your personal zsh settings — sourced at the END of ~/.zshrc, so anything
+# here wins over the rice. Auto-updates never touch this file.
+# Examples:
+#   alias g='git'
+#   alias ll='ls -l'
+#   setopt INC_APPEND_HISTORY
+#   bindkey '^[[H' beginning-of-line
+ZSEOF
+        [ -f "$CONF/local/shell/bash.bash" ] || cat > "$CONF/local/shell/bash.bash" <<'BSEOF'
+# Your personal bash settings — sourced at the END of ~/.bashrc.
+# alias g='git'
+BSEOF
+        [ -f "$CONF/local/shell/profile" ] || cat > "$CONF/local/shell/profile" <<'PEOF'
+# Your personal login-shell settings (PATH, env vars) — sourced from
+# ~/.profile, BEFORE the hand-over to zsh.
+# export EDITOR=vim
+PEOF
+        [ -f "$CONF/local/packages.txt" ] || cat > "$CONF/local/packages.txt" <<'PEOF'
+# Extra nix packages, yours only (the rice manifest stays untouched).
+# One per line, then: ~/afs/rice overlay
+#   htop
+#   neovim
+PEOF
+        [ -f "$CONF/local/i3/config" ] || cat > "$CONF/local/i3/config" <<'IEOF'
+# Your personal i3 settings — appended to the rice i3 config, so your binds
+# and bars win. Keep it simple: NO semicolons inside exec lines (old i3
+# builds on some seats mis-parse them). Verified with: rice overlay diag
+#
+#   bindsym $mod+Shift+Return exec alacritty --config-file ~/.config/alacritty/alacritty.yml
+#   bindsym $mod+F2 restart
+#   font pango:monospace 12
+#   bar { position bottom }
+IEOF
+        [ -f "$CONF/local/autostart/README" ] || cat > "$CONF/local/autostart/README" <<'REOF'
+Put executable .sh files here: they run once per i3 launch, in alphabetical
+order, in the background (keyboard layout, xrandr, your own daemons...).
+A script with a syntax error is skipped; none of them can block the session.
+
+Example 01-keyboard.sh:
+  #!/bin/sh
+  setxkbmap fr THINKPAD_L440
+REOF
+        echo "rice: created ~/afs/.confs/local/ with examples — edit them, then: ~/afs/rice overlay"
+        echo "rice: this folder is yours: never overwritten by updates, never committed"
+        ;;
+      help | -h | --help)
+        cat <<'HEOF'
+rice overlay — your own settings, on top of the rice, without losing updates
+
+  rice overlay init    create ~/afs/.confs/local/ with commented examples
+  rice overlay         (re-)apply local/ + shared/ over the rice config now
+  rice overlay diag    what is present, and whether each file parses
+
+WHERE YOUR STUFF GOES (~/afs/.confs/local/, all optional):
+
+  shell/zsh.zsh       sourced at the end of ~/.zshrc  (aliases, keys, prompt)
+  shell/bash.bash     sourced at the end of ~/.bashrc
+  shell/profile       sourced from ~/.profile (PATH, env vars)
+  bin/<name>          put on PATH, after the rice's own bins (override `menu`,
+                      `shot`, ... — delete the file to get the rice version back)
+  packages.txt        extra nix packages (installed like the manifest)
+  i3/config           appended to the i3 config (binds, bars, fonts, ...)
+  picom.conf          replaces picom.conf
+  tmux.conf           replaces tmux.conf
+  vimrc               replaces vimrc
+  autostart/*.sh      run once per i3 launch (keyboard layout, xrandr, ...)
+
+`rice update` and the automatic updater NEVER touch local/ — they only
+replace the rice's own files. shared/ is the same idea but is managed by
+whoever maintains the rice (settings pushed to everyone).
+
+A file with a syntax error is reported and skipped, so a typo can never
+leave you without a shell or a session. Undo one change: delete the file.
+Undo everything: rm -rf ~/afs/.confs/local
+HEOF
+        ;;
+      *)
+        echo "usage: rice overlay {init|apply|diag|help}" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  roster)
+    # the list of people running this config (see .confs/roster.sh)
+    [ -f "$CONF/roster.sh" ] || {
+      echo "rice: roster.sh missing — run: ~/afs/rice update" >&2
+      exit 1
+    }
+    . "$CONF/roster.sh"
+    case "${2:-show}" in
+      show | '')
+        roster_show
+        ;;
+      path)
+        echo "roster:  $ROSTER"
+        echo "identity: $IDENTITY"
+        ;;
+      name)
+        [ -n "$3" ] || { echo "usage: rice roster name firstname.lastname" >&2; exit 1; }
+        roster_valid_name "$3" || {
+          echo "rice: use the EPITA form firstname.lastname (letters, ' and - only)" >&2
+          exit 1
+        }
+        roster_drop_me
+        roster_set_me "$3"
+        roster_merge "$(roster_self_line "$3")"
+        echo "rice: your name is now $3"
+        ;;
+      leave)
+        roster_drop_me
+        rm -f "$IDENTITY"
+        echo "rice: removed your line from the roster"
+        ;;
+      push)
+        roster_pull
+        roster_push
+        roster_show
+        ;;
+      pull)
+        roster_pull
+        roster_show
+        ;;
+      join)
+        # name: argument > saved identity > seat login/gitconfig > ask once
+        me=$(roster_guess_name)
+        guessed=0
+        if [ -n "$3" ]; then
+          me=$3
+        elif [ -z "$me" ]; then
+          guessed=1
+          # ask on the terminal only when we really have one — otherwise the
+          # prompt would read whatever happens to be on stdin (a piped script,
+          # an ssh command) and store it as a name
+          _tty=0
+          { [ -t 0 ] || { [ -c /dev/tty ] && ( : </dev/tty ) 2>/dev/null; }; } 2>/dev/null &&
+            _tty=1
+          if [ "$_tty" = 1 ]; then
+            printf 'your name (firstname.lastname): ' >&2
+            read -r me </dev/tty 2>/dev/null || read -r me
+          else
+            echo "rice: no name given and no terminal to ask on —" >&2
+            echo "rice: run: rice roster join firstname.lastname" >&2
+            exit 1
+          fi
+        fi
+        roster_valid_name "$me" || {
+          echo "rice: '$me' is not a firstname.lastname name — nothing saved" >&2
+          exit 1
+        }
+        roster_set_me "$me"
+        roster_merge "$(roster_self_line "$me")"
+        echo "rice: you are on the roster as $me"
+        roster_show
+        echo
+        echo "rice: sharing the list online is optional — see: rice roster help"
+        [ "$guessed" = 1 ] || echo "rice: name taken from your seat — wrong? rice roster name <firstname.lastname>"
+        ;;
+      help | -h | --help)
+        cat <<'HEOF'
+rice roster — the list of people running this config
+
+  rice roster                 show who is on it
+  rice roster join [name]     add yourself (name = firstname.lastname)
+  rice roster name <name>     change your displayed name
+  rice roster leave           remove your own line
+  rice roster path            where the roster lives
+  rice roster push            publish your line to the shared list (optional)
+  rice roster pull            download the shared list (optional)
+
+Each line is:  name | rice version | last seen
+
+It is a plain list in ~/afs/.confs/roster, shared between your seats through
+AFS. Only your own line is ever written: adding yourself never touches
+anyone else's entry, and `rice roster leave` removes only yours.
+No hostname, no IP, no email — the name is the only identifier.
+
+SHARE IT ONLINE (optional, off until you say so)
+
+  echo 'https://YOUR-PROJECT-default-rtdb.firebaseio.com' \
+      > ~/afs/.confs/roster-online-url
+  rice roster push
+
+The list then lives in one place everyone can read. It needs no account from
+students — a Firebase Realtime Database accepts anonymous writes with tight
+rules (create your own entry, never edit or delete anyone else's). Nothing is
+sent anywhere until that file exists, and an unreachable endpoint only means
+your local list stays as it is.
+HEOF
+        ;;
+      *)
+        echo "usage: rice roster {join|name|leave|path|help}" >&2
+        exit 1
+        ;;
+    esac
     ;;
   diag)
     echo "=== epidots diagnostic ==="
@@ -202,6 +418,14 @@ case "$1" in
       [ -n "$v" ] && echo "  running i3: $v" || echo "  i3-msg: unreachable (no X here — normal over ssh)"
     fi
     echo
+    echo "--- your settings (overlay) ---"
+    if [ -f "$CONF/overlay.sh" ]; then
+      ( . "$CONF/lib.sh"; . "$CONF/overlay.sh"; overlay_diag )
+    else
+      echo "  overlay.sh missing — run: ~/afs/rice update"
+    fi
+    echo "  create examples: ~/afs/rice overlay init"
+    echo
     echo "--- login hook (auto-apply) ---"
     if grep -q pam_epita /etc/pam.d/sshd 2>/dev/null; then
       pamline=$(grep pam_epita /etc/pam.d/sshd | grep -v '^[[:space:]]*#' | head -1)
@@ -237,10 +461,16 @@ case "$1" in
     # rice-owned files only — stock EPITA seeds (gitconfig, ssh, signature,
     # mozilla, …), user history and VS Code state stay untouched
     for f in bashrc profile zshrc vimrc tmux.conf picom.conf lib.sh \
-             install.sh manifest.txt .manifest.sha enabled installer.sh \
-             bin local-share version .auto-update .github-sha no-autoupdate; do
+             overlay.sh install.sh manifest.txt .manifest.sha enabled installer.sh \
+             bin local-share version .auto-update .github-sha no-autoupdate \
+             .i3-effective; do
       rm -rf "$CONF/$f"
     done
+    # local/ and shared/ hold the user's OWN settings: never deleted by an
+    # uninstall (that would destroy work nobody asked to destroy) — just say
+    # where they are
+    [ -d "$CONF/local" ] &&
+      echo "kept: ~/afs/.confs/local (your own settings) — remove it with: rm -rf ~/afs/.confs/local"
     rm -rf "$CONF/config/i3"
     rmdir "$CONF/config" 2>/dev/null
     echo "kept in ~/afs/.confs: stock EPITA dotfiles, history, VS Code state, screenshots"

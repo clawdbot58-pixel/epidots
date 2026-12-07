@@ -1,0 +1,10 @@
+#!/bin/sh
+# i3 exec hook: run the user's session-start scripts
+# (~/afs/.confs/local/autostart/*.sh, or shared/autostart/*.sh).
+# Runs in the background and can never block or break the session.
+CONF="$HOME/afs/.confs"
+[ -d "$CONF/local/autostart" ] || [ -d "$CONF/shared/autostart" ] || exit 0
+. "$CONF/overlay.sh" 2>/dev/null || exit 0
+command -v overlay_autostart >/dev/null 2>&1 || exit 0
+overlay_autostart
+exit 0

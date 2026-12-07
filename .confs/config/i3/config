@@ -19,6 +19,9 @@ exec_always --no-startup-id sh -c 'exec $HOME/afs/.confs/bin/vmode'
 # automatic updates: quiet background check against GitHub (7-day gate,
 # opt-out: touch ~/afs/.confs/no-autoupdate)
 exec_always --no-startup-id sh -c 'exec $HOME/afs/.confs/bin/autoupdate'
+# your own session-start commands (keyboard layout, xrandr, daemons, ...):
+# ~/afs/.confs/local/autostart/*.sh  (or shared/autostart/*.sh)
+exec_always --no-startup-id sh -c 'exec $HOME/afs/.confs/bin/overlay-autostart'
 
 # terminal + launcher
 bindsym $mod+Return exec alacritty

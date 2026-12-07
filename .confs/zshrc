@@ -64,3 +64,12 @@ alias grep='grep --color=auto'
 alias ..='cd ..'
 alias ...='cd ../..'
 cdg() { git rev-parse --show-toplevel 2>/dev/null && cd "$(git rev-parse --show-toplevel)"; }
+
+# your own settings, applied last so they win over everything above.
+# ~/afs/.confs/local/shell/zsh.zsh  (or shared/shell/zsh.zsh)
+# A file with a syntax error is reported and skipped — your shell always works.
+_overlay="$HOME/afs/.confs/overlay.sh"
+[ -f "$_overlay" ] && . "$_overlay"
+if command -v overlay_zsh_hook >/dev/null 2>&1; then
+  overlay_zsh_hook
+fi

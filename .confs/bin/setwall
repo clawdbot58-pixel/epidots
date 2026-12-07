@@ -1,6 +1,15 @@
 #!/bin/sh
 # wallpaper: only if the user asked for one — keeps the vanilla background
-w=$(cat "$HOME/afs/.confs/wallpaper" 2>/dev/null)
+# usage: setwall [image]   (no argument = re-apply the saved wallpaper)
+WALL="$HOME/afs/.confs/wallpaper"
+if [ -n "$1" ]; then
+  if [ ! -f "$1" ]; then
+    echo "setwall: no such image: $1" >&2
+    exit 1
+  fi
+  printf '%s\n' "$1" > "$WALL" || exit 1
+fi
+w=$(cat "$WALL" 2>/dev/null)
 if [ -n "$w" ] && [ -f "$w" ] && command -v feh >/dev/null 2>&1; then
   feh --bg-scale "$w"
 fi

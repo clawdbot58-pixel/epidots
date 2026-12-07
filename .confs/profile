@@ -4,6 +4,15 @@
 # survive anyway. Interactive login shells (SSH, terminals) hand over here.
 export PATH="$HOME/.nix-profile/bin:$HOME/afs/.confs/bin:$PATH"
 
+# your own settings, applied before the shell hand-over so they are in
+# effect for zsh too (PATH, env vars, ...).
+# ~/afs/.confs/local/shell/profile  (or shared/shell/profile)
+_overlay="$HOME/afs/.confs/overlay.sh"
+[ -f "$_overlay" ] && . "$_overlay"
+if command -v overlay_profile_hook >/dev/null 2>&1; then
+  overlay_profile_hook
+fi
+
 case $- in
   *i*)
     # only if we were not started *by* zsh (an explicit `bash` stays bash)

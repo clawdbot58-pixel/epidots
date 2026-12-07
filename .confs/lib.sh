@@ -3,6 +3,11 @@ AFS_DIR="${AFS_DIR:-$HOME/afs}"
 CONF="$AFS_DIR/.confs"
 MANIFEST="$CONF/manifest.txt"
 PROFILE="$CONF/nix-profile"
+# per-person settings (local/) and pushed-to-everyone settings (shared/)
+# are applied on top of the rice config — see overlay.sh
+if [ -f "$AFS_DIR/.confs/overlay.sh" ]; then
+  . "$AFS_DIR/.confs/overlay.sh"
+fi
 
 # Symlink dst -> src. Never clobber a real directory.
 link() {
@@ -105,6 +110,10 @@ apply() {
   link "$CONF/vimrc" "$HOME/.vimrc"
   link "$CONF/tmux.conf" "$HOME/.tmux.conf"
   link_stock_dots
+  # the nix profile must exist BEFORE the overlay installs its own packages
+  ensure_profile
+  # your own settings on top of the rice ones (no-op when local/ is empty)
+  command -v apply_overlay >/dev/null 2>&1 && apply_overlay
   # ~/.config: stock EPITA and tsunooky/epidots keep the whole tree in AFS.
   # On a fresh login (normal case) the dir doesn't exist yet → link it.
   # (guard on $CONF/config: a truncated conf must not leave a broken ~/.config)
@@ -113,10 +122,20 @@ apply() {
   fi
   # i3 config is only needed when .config is a real dir (legacy/VM state);
   # if ~/.config IS our AFS tree the file already lives at the right path.
-  if [ ! -L "$HOME/.config" ] || [ "$(readlink "$HOME/.config")" != "$CONF/config" ]; then
-    link "$CONF/config/i3/config" "$HOME/.config/i3/config"
+  # i3 config. RULE: .confs/config/i3/config is ALWAYS a real file (the rice
+  # config as shipped) and .confs/.i3-effective is the validated rice+overlay
+  # merge. Only the link in $HOME ever points at the effective one.
+  # Why: `rice update` runs `cp -r upstream/.confs/. $CONF/`, which writes
+  # THROUGH any symlink it finds — a link inside .confs would let an update
+  # overwrite the rice's own config (and lose the overlay merge with it).
+  _i3src="$CONF/config/i3/config"
+  [ -f "$CONF/.i3-effective" ] && _i3src="$CONF/.i3-effective"
+  if [ "$(readlink "$HOME/.config/i3/config" 2>/dev/null)" != "$_i3src" ]; then
+    if [ ! -L "$HOME/.config" ] ||
+       [ "$(readlink "$HOME/.config")" = "$CONF/config" ]; then
+      link "$_i3src" "$HOME/.config/i3/config"
+    fi
   fi
-  ensure_profile
   link "$PROFILE" "$HOME/.nix-profile"
   # vscodium state (extensions, settings) lives in AFS so it survives wipes
   mkdir -p "$CONF/vscode-oss" "$CONF/vscode-oss-config"
@@ -137,8 +156,12 @@ apply() {
   fi
   link "$CONF/pictures" "$HOME/Pictures"
   # never restart i3 onto a config that doesn't parse (that bricks the session)
+  # .i3-effective = rice config + your overlay, already validated by
+  # overlay_i3; fall back to the plain rice config when it is absent
+  _i3cfg="$CONF/config/i3/config"
+  [ -f "$CONF/.i3-effective" ] && _i3cfg="$CONF/.i3-effective"
   if command -v i3 >/dev/null 2>&1 &&
-    ! i3 -C -c "$CONF/config/i3/config" >/dev/null 2>&1; then
+    ! i3 -C -c "$_i3cfg" >/dev/null 2>&1; then
     echo "epidots: WARNING: i3 config fails to parse — NOT reloading i3 (current session stays up)"
     echo "epidots: fix it: nano ~/afs/.confs/config/i3/config   then: ~/afs/rice sync"
     return 0
@@ -166,6 +189,9 @@ unapply() {
   for p in picom xautolock xss-lock dunst .dunst-wrapped; do
     pkill -x "$p" 2>/dev/null
   done
+  # drop the generated overlay artifacts — the user's own files in local/
+  # and shared/ are NEVER deleted (that would be deleting someone's config)
+  rm -f "$CONF/.i3-effective" "$CONF/.i3-effective.tmp" 2>/dev/null
   # Restore the EPITA default config (Windows key = mod). The stock sample
   # shipped with the i3 package uses Mod1 (Alt) and is only a fallback for
   # systems without X; on EPITA the first-login i3-config-wizard writes the

@@ -141,8 +141,98 @@ changes (clear old ones occasionally, they count against the 10 GB quota).
 - **vim** with syntax highlighting (`.confs/vimrc`)
 - **tmux**, **btop**, **dunst** notifications, **xss-lock + xautolock** (5 min)
 - **picom** with vsync (no tearing when moving windows)
-- The vanilla EPITA wallpaper stays untouched (stealth mode). To use your own:
-  `echo /path/to/img > ~/afs/.confs/wallpaper`
+- The vanilla EPITA wallpaper stays untouched by default (stealth mode) —
+  set your own with one command, see [Wallpaper](#wallpaper) below
+
+## Wallpaper
+
+**Default: nothing to do** — the vanilla EPITA background is left alone
+(stealth mode). Setting one is optional and takes a single command:
+
+```sh
+~/afs/.confs/bin/setwall ~/afs/.confs/pictures/mypic.jpg   # set + apply now
+rm ~/afs/.confs/wallpaper                                  # back to vanilla at next i3 launch
+```
+
+Or by hand, if you prefer the plain file:
+
+```sh
+mkdir -p ~/afs/.confs/pictures && cp /path/to/img.jpg ~/afs/.confs/pictures/
+echo ~/afs/.confs/pictures/img.jpg > ~/afs/.confs/wallpaper
+~/afs/.confs/bin/setwall
+```
+
+How it behaves:
+
+- `~/afs/.confs/wallpaper` is a text file holding **one absolute path**. It is
+  gitignored, so auto-updates never overwrite it and it follows you between
+  seats through AFS.
+- The image is set at i3 launch (`setwall` from the i3 config). Run
+  `~/afs/.confs/bin/setwall` by hand to apply without restarting i3; removing
+  the file restores the vanilla background at the next i3 launch (nothing is
+  unset behind your back, so a bad image can never leave you with a black
+  screen).
+- `setwall` never fails the session: an unknown image argument exits 1 with a
+  message, a missing/stale wallpaper file is simply skipped.
+- Nothing configured, a path that no longer exists, or no `feh` on the seat →
+  the wallpaper is **silently skipped** and the vanilla background stays.
+  `~/afs/rice diag` prints whether `feh` resolved on this computer.
+- **Keep the image in `~/afs`** (e.g. `~/afs/.confs/pictures/`, which is what
+  `~/Pictures` links to). A path inside your home (`~/Downloads/…`) breaks at
+  the next reboot, because home is wiped.
+
+## Your own settings (`local/`) — and sharing them
+
+The rice config is shared by everyone. **Your** settings go in
+`~/afs/.confs/local/`, which auto-updates never touch:
+
+```sh
+~/afs/rice overlay init     # create local/ with commented examples
+~/afs/rice overlay          # apply them now (i3 reloads)
+~/afs/rice overlay diag     # what you have, and whether it parses
+~/afs/rice overlay help     # the full list
+```
+
+| File | What it does |
+|---|---|
+| `shell/zsh.zsh` | sourced at the end of `~/.zshrc` — aliases, keys, prompt |
+| `shell/bash.bash`, `shell/profile` | same for bash and login PATH/env |
+| `bin/<name>` | put on PATH after the rice's bins — override `menu`, `shot`, … |
+| `packages.txt` | extra nix packages (the manifest stays untouched) |
+| `i3/config` | appended to the i3 config — your binds, bars, fonts |
+| `picom.conf`, `tmux.conf`, `vimrc` | replace the rice version |
+| `autostart/*.sh` | run once per i3 launch — keyboard layout, xrandr, daemons |
+
+A file with a syntax error is reported and **skipped**, so a typo can never
+leave you without a shell or a session. `local/` survives `rice update` and
+`rice uninstall`; delete a file to undo that one change.
+
+## The roster — who runs this config
+
+```sh
+~/afs/rice roster            # who is on it, and on what version
+~/afs/rice roster join       # add yourself (asks once, remembers)
+~/afs/rice roster leave      # remove your line
+```
+
+One line per person: `name | rice version | last seen`. The name is
+`firstname.lastname`, taken from your seat when it already is that, otherwise
+asked once and remembered in `~/afs/.confs/roster-identity`. Only **your own**
+line is ever written — adding yourself never touches anyone else's entry.
+No hostname, no IP, no email.
+
+Sharing the list online is optional and off until you turn it on:
+
+```sh
+echo 'https://YOUR-PROJECT-default-rtdb.firebaseio.com' > ~/afs/.confs/roster-online-url
+~/afs/rice roster push       # publish your line
+~/afs/rice roster pull       # get everyone else's
+```
+
+It needs no account from students: a Firebase Realtime Database accepts
+anonymous writes, with rules that let a person create their own entry and
+block editing or deleting anyone else's. Until that file exists everything is
+local, and an unreachable endpoint just leaves your list as it is.
 
 ## Adding / removing packages
 

@@ -27,3 +27,12 @@ if [ -f "$HOME/.nix-profile/share/bash-completion/bash_completion" ]; then
   . "$HOME/.nix-profile/share/bash-completion/bash_completion"
 fi
 command -v eza >/dev/null 2>&1 && alias ls='eza --group-directories-first'
+
+# your own settings, applied last so they win over everything above.
+# ~/afs/.confs/local/shell/bash.bash  (or shared/shell/bash.bash)
+# A file with a syntax error is reported and skipped — bash always works.
+_overlay="$HOME/afs/.confs/overlay.sh"
+[ -f "$_overlay" ] && . "$_overlay"
+if command -v overlay_bash_hook >/dev/null 2>&1; then
+  overlay_bash_hook
+fi
